@@ -5,6 +5,9 @@ function App() {
   const [photo, setPhoto] = useState<string | null>(null)
   const [height, setHeight] = useState('')
   const [weight, setWeight] = useState('')
+  const [report, setReport] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -16,9 +19,62 @@ function App() {
     }
   }
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    alert(`등록 완료!\n키: ${height}cm / 몸무게: ${weight}kg`)
+    setLoading(true)
+    setError(null)
+    setReport(null)
+
+    try {
+      const res = await fetch('/api/style-consult', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photo, height, weight }),
+      })
+      const data = await res.json() as { report?: string; error?: string }
+      if (!res.ok || data.error) throw new Error(data.error ?? '오류가 발생했습니다.')
+      setReport(data.report ?? null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '오류가 발생했습니다.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleReset = () => {
+    setReport(null)
+    setError(null)
+  }
+
+  if (report) {
+    return (
+      <div className="page">
+        <header className="header">
+          <span className="logo">✦ STYLIST</span>
+          <p className="subtitle">나만의 AI 스타일 추천 서비스</p>
+        </header>
+        <main className="card report-card">
+          <div className="report-header">
+            {photo && <img src={photo} alt="프로필" className="report-photo" />}
+            <div>
+              <h1 className="card-title">스타일 컨설팅 보고서</h1>
+              <p className="report-meta">키 {height}cm · 몸무게 {weight}kg</p>
+            </div>
+          </div>
+          <div className="report-body">
+            {report.split('\n').map((line, i) => {
+              if (line.startsWith('## ')) return <h2 key={i} className="report-section">{line.slice(3)}</h2>
+              if (line.startsWith('- ')) return <p key={i} className="report-item">· {line.slice(2)}</p>
+              if (line.trim() === '') return <div key={i} className="report-gap" />
+              return <p key={i} className="report-text">{line}</p>
+            })}
+          </div>
+          <button className="submit-btn" onClick={handleReset}>
+            다시 입력하기
+          </button>
+        </main>
+      </div>
+    )
   }
 
   return (
@@ -105,8 +161,15 @@ function App() {
             </div>
           </div>
 
-          <button type="submit" className="submit-btn">
-            스타일 추천 받기
+          {error && <p className="error-msg">{error}</p>}
+
+          <button type="submit" className="submit-btn" disabled={loading}>
+            {loading ? (
+              <span className="loading-text">
+                <span className="spinner" />
+                분석 중...
+              </span>
+            ) : '스타일 추천 받기'}
           </button>
         </form>
       </main>
